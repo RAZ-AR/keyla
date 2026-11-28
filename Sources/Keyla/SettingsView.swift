@@ -162,6 +162,13 @@ private struct SpellingTab: View {
             Toggle("Предлагать запомнить мои слова", isOn: $askToLearn).toggleStyle(CircleToggleStyle())
             Rule()
             LineEditor(title: "Мои слова — не переключать, не исправлять, не подчёркивать", text: $exceptions)
+                .onChange(of: exceptions) { old, new in
+                    // "Remember" also taught the word to macOS; a word removed here must be forgotten there too.
+                    let words = { (s: String) in Set(s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).lowercased() }) }
+                    for w in words(old).subtracting(words(new)) where NSSpellChecker.shared.hasLearnedWord(w) {
+                        NSSpellChecker.shared.unlearnWord(w)
+                    }
+                }
             LineEditor(title: "Выученные слова — переключать всегда", text: $learned)
             Note(text: "Словари — системные macOS, работают офлайн. Нажмите на подчёркнутое слово — появятся варианты. Если вы отменяете исправление Keyla или часто пишете незнакомое словарям слово — армянское латиницей или кириллицей, жаргон, имя, — Keyla предложит его запомнить. ⌃⌥G на выделенном тексте открывает помощника письма.")
         }

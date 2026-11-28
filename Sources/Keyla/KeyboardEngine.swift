@@ -9,7 +9,17 @@ private func tapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEve
         if let t = engine.tap { CGEvent.tapEnable(tap: t, enable: true) }
         return Unmanaged.passUnretained(event)
     }
-    if event.getIntegerValueField(.eventSourceUserData) == kSyntheticMarker { return Unmanaged.passUnretained(event) }
+    let marker = event.getIntegerValueField(.eventSourceUserData)
+    if marker == kSyntheticMarker {
+        if type == .keyDown { engine.syntheticPassed() }
+        return Unmanaged.passUnretained(event)
+    }
+    if marker == kHeldMarker && type == .keyDown {        // a held real key coming back: handle it now, then release the next
+        let swallow = engine.handle(type: type, event: event)
+        engine.syntheticPassed()
+        return swallow ? nil : Unmanaged.passUnretained(event)
+    }
+    if type == .keyDown, engine.holdIfReplacing(event) { return nil }
     return engine.handle(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
 }
 
@@ -56,6 +66,43 @@ final class KeyboardEngine {
 
     var isRunning: Bool { tap != nil }
 
+    // MARK: Ordering — real keys wait while Keyla rewrites text
+
+    /// Real key-downs that arrived while Keyla's own backspaces/text were still on their way.
+    /// Without this, a fast typist's next letter lands between them: "ghbd" → "gприет".
+    private var held: [CGEvent] = []
+
+    fileprivate func syntheticPassed() {
+        TextInjector.inFlight = max(0, TextInjector.inFlight - 1)
+        if TextInjector.inFlight == 0 { releaseHeld() }
+    }
+
+    fileprivate func holdIfReplacing(_ event: CGEvent) -> Bool {
+        guard TextInjector.inFlight > 0 || !held.isEmpty, let copy = event.copy() else { return false }
+        held.append(copy)
+        if Date().timeIntervalSince(TextInjector.inFlightSince) > 0.5 {   // an event of ours got lost — don't block typing
+            TextInjector.inFlight = 0
+            releaseHeld()
+        } else if held.count == 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+                if !held.isEmpty { TextInjector.inFlight = 0; releaseHeld() }
+            }
+        }
+        return true
+    }
+
+    /// Re-post the oldest held key. One at a time: it may trigger its own rewrite,
+    /// and the keys after it must wait for that too.
+    private func releaseHeld() {
+        guard TextInjector.inFlight == 0, !held.isEmpty else { return }
+        let e = held.removeFirst()
+        e.setIntegerValueField(.eventSourceUserData, value: kHeldMarker)
+        TextInjector.inFlight = 1
+        TextInjector.inFlightSince = Date()
+        e.post(tap: .cghidEventTap)
+        if let up = e.copy() { up.type = .keyUp; up.post(tap: .cghidEventTap) }
+    }
+
     func start() -> Bool {
         if tap != nil { return true }
         let types: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .scrollWheel]
@@ -68,6 +115,7 @@ final class KeyboardEngine {
         CGEvent.tapEnable(tap: t, enable: true)
         tap = t
         runLoopSource = src
+        TextInjector.inFlight = 0
         return true
     }
 
@@ -158,9 +206,9 @@ final class KeyboardEngine {
             word.append(s)
             sentence += cur.char(s)
             if sentence.count > 600 { sentence = String(sentence.suffix(300)) }
+            // Decide right now, inside the tap: a later check would let the next keys reach the app first.
             if Settings.autoSwitch && Settings.instantSwitch && midSwitch == nil && (3...6).contains(word.count) {
-                let n = word.count
-                DispatchQueue.main.async { self.tryInstant(expect: n) }
+                tryInstant(expect: word.count)
             }
             return false
         }
@@ -181,7 +229,7 @@ final class KeyboardEngine {
             Stats.bump("switch")
             pendingUndo = Undo(original: typed, replaced: other, boundary: "", fromLayout: cur, strokes: word)
             sentence = String(sentence.dropLast(typed.count)) + other
-            HUD.shared.show("\(typed) → \(other)…", "⌫ — отменить", badge: alt.short)
+            DispatchQueue.main.async { HUD.shared.show("\(typed) → \(other)…", "⌫ — отменить", badge: alt.short) }
             return
         }
     }
@@ -305,7 +353,7 @@ final class KeyboardEngine {
             }
             // The same unknown word again and again → probably the user's own word: offer to remember it.
             let uses = Settings.noteUnknown(core)
-            if uses >= 2 {
+            if uses >= 2 && !Settings.declined.contains(core.lowercased()) {   // "No" = it's a typo: keep flagging it
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     LearnPrompt.shared.ask(core, reason: "Пишете его уже \(uses) \(uses < 5 ? "раза" : "раз") — больше не подчёркивать")
                 }

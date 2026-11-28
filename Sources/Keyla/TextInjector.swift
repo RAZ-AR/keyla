@@ -3,16 +3,31 @@ import ApplicationServices
 
 /// Marker put on every event Keyla posts, so its own event tap ignores them.
 let kSyntheticMarker: Int64 = 0x4B45594C
+/// Marker on a real keystroke Keyla held back and re-posts (still handled as typing).
+let kHeldMarker: Int64 = 0x4B45594D
 
 enum TextInjector {
     private static let source = CGEventSource(stateID: .privateState)
+
+    /// Keyla's own key-downs that are posted but not yet seen by the event tap.
+    /// Real keys typed meanwhile are held back until they pass, so text never interleaves (see KeyboardEngine).
+    static var inFlight = 0
+    static var inFlightSince = Date.distantPast
+
+    private static func post(_ e: CGEvent, down: Bool) {
+        e.setIntegerValueField(.eventSourceUserData, value: kSyntheticMarker)
+        if down {
+            if inFlight == 0 { inFlightSince = Date() }
+            inFlight += 1
+        }
+        e.post(tap: .cghidEventTap)
+    }
 
     static func key(_ code: CGKeyCode, flags: CGEventFlags = []) {
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
             e.flags = flags
-            e.setIntegerValueField(.eventSourceUserData, value: kSyntheticMarker)
-            e.post(tap: .cghidEventTap)
+            post(e, down: down)
         }
     }
 
@@ -26,8 +41,7 @@ enum TextInjector {
                 guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
                 e.flags = []
                 units.withUnsafeBufferPointer { e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: $0.baseAddress) }
-                e.setIntegerValueField(.eventSourceUserData, value: kSyntheticMarker)
-                e.post(tap: .cghidEventTap)
+                post(e, down: down)
             }
         }
     }
