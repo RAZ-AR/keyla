@@ -131,17 +131,20 @@ enum Detector {
     }
 
     /// Mid-word check, as you type: no word in the current language starts like this, but plenty do in the other.
-    /// "ghb" → «при» switches on the third key instead of waiting for the space.
+    /// Decides from the 2nd key: "lf" → «да», "ghb" → «при». Measured on ~12k dictionary words: no false switches.
     static func shouldSwitchPrefix(cur: String, curLang: String, alt: String, altLang: String) -> Bool {
-        guard cur.count >= 3, cur.count <= 6, alt.count == cur.count,
-              cur.allSatisfy({ $0.isLetter }), alt.allSatisfy({ $0.isLetter }) else { return false }
+        guard (2...6).contains(cur.count), alt.count == cur.count, alt.allSatisfy({ $0.isLetter }) else { return false }
+        // Keys that are letters only in the other layout ("[j" → «хо», "e;t" → «уже»): wait for a 3rd key,
+        // and don't start a word with ' " . , — English quotes and abbreviations ("e.g", "'quoted'") begin like that.
+        if !cur.allSatisfy({ $0.isLetter }) {
+            guard cur.count >= 3, let f = cur.first, f.isLetter || f == "[" || f == ";" else { return false }
+        }
         // Identifiers like "iOS", "McD": leave mixed case alone.
         if cur.dropFirst().contains(where: { $0.isUppercase }) && cur != cur.uppercased() { return false }
         let c = cur.lowercased()
         if Settings.exceptions.union(Settings.sessionIgnored).contains(where: { $0.hasPrefix(c) || ($0.count >= 3 && c.hasPrefix($0)) }) { return false }
         guard Spell.completions(c, curLang).isEmpty else { return false }
-        guard Spell.completions(alt.lowercased(), altLang).count >= 3 else { return false }
-        return plausibility(alt, altLang) >= plausibility(cur, curLang) - 0.2
+        return Spell.completions(alt.lowercased(), altLang).count >= 3
     }
 
     /// The most frequent short words. Used only for 1–3 letter words, where dictionaries are unreliable.

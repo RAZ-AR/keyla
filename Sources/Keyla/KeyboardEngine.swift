@@ -97,6 +97,12 @@ final class KeyboardEngine {
         guard TextInjector.inFlight == 0, !held.isEmpty else { return }
         let e = held.removeFirst()
         e.setIntegerValueField(.eventSourceUserData, value: kHeldMarker)
+        // The key was pressed after the switch, but its letter was resolved in the old layout: re-resolve it.
+        let kc = UInt16(e.getIntegerValueField(.keyboardEventKeycode))
+        if let cur = layouts.current, cur.hasKey(kc), e.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate]) {
+            let u = Array(cur.char(Stroke(keyCode: kc, shift: e.flags.contains(.maskShift), caps: e.flags.contains(.maskAlphaShift))).utf16)
+            u.withUnsafeBufferPointer { e.keyboardSetUnicodeString(stringLength: u.count, unicodeString: $0.baseAddress) }
+        }
         TextInjector.inFlight = 1
         TextInjector.inFlightSince = Date()
         e.post(tap: .cghidEventTap)
@@ -207,7 +213,7 @@ final class KeyboardEngine {
             sentence += cur.char(s)
             if sentence.count > 600 { sentence = String(sentence.suffix(300)) }
             // Decide right now, inside the tap: a later check would let the next keys reach the app first.
-            if Settings.autoSwitch && Settings.instantSwitch && midSwitch == nil && (3...6).contains(word.count) {
+            if Settings.autoSwitch && Settings.instantSwitch && midSwitch == nil && (2...6).contains(word.count) {
                 tryInstant(expect: word.count)
             }
             return false

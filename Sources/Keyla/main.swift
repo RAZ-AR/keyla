@@ -47,7 +47,10 @@ enum SelfTest {
             print(got == expect ? "✅" : "❌", "короткое:", typed, ctx.map { "[\($0)]" } ?? "", "→", got ? other : "(оставить)")
         }
         // Instant switch while typing: decided on the prefix.
-        for (typed, from, to, expect) in [("ghb", en, ru, true), ("ntc", en, ru, true), ("rfr", en, ru, true),
+        for (typed, from, to, expect) in [("lf", en, ru, true), ("rf", en, ru, true), ("[jh", en, ru, true), ("[j", en, ru, false),
+                                          (";lf", en, ru, true), ("e.", en, ru, false), ("e.g", en, ru, false), ("it'", en, ru, false),
+                                          ("th", en, ru, false), ("he", en, ru, false), ("gh", en, ru, false), ("kn", en, ru, false),
+                                          ("ghb", en, ru, true), ("ntc", en, ru, true), ("rfr", en, ru, true),
                                           ("the", en, ru, false), ("hel", en, ru, false), ("str", en, ru, false),
                                           ("iOS", en, ru, false), ("рудд", ru, en, true), ("цщк", ru, en, true),
                                           ("при", ru, en, false), ("мам", ru, en, false)] {
