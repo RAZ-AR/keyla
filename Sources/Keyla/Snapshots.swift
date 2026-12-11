@@ -59,10 +59,6 @@ enum Snapshots {
             render(HUDView(model: hud).padding(12).background(Color.white), "hud-\(i)", to: dir)
         }
         let om = OnboardingModel()
-        let lm = LearnPrompt.Model()
-        lm.word = "барев"
-        lm.reason = "Пишете его уже 3 раза — больше не подчёркивать"
-        render(LearnView(model: lm, remember: {}, dismiss: {}).padding(12).background(Color.white), "learn-prompt", to: dir)
         render(OnboardingView(model: om, openAccessibility: {}, openInputMonitoring: {}, setLogin: { _ in }, done: {}), "onboarding-start", to: dir)
         om.accessibility = true; om.inputMonitoring = true; om.loginItem = true; om.tryText = "привет "
         render(OnboardingView(model: om, openAccessibility: {}, openInputMonitoring: {}, setLogin: { _ in }, done: {}), "onboarding-done", to: dir)
@@ -70,6 +66,9 @@ enum Snapshots {
         mm.layouts = LayoutManager.shared.layouts.map { .init(id: $0.id, name: $0.name, short: $0.short) }
         mm.currentID = mm.layouts.first(where: { $0.short == "RU" })?.id ?? mm.layouts.first?.id ?? ""
         render(MenuPanelView(model: mm, actions: MenuActions()), "menu-panel", to: dir)
+        mm.recentWords = ["клод", "промт", "гитхаб", "barev", "ереване"]
+        render(MenuPanelView(model: mm, actions: MenuActions()), "menu-panel-words", to: dir)
+        mm.recentWords = []
         mm.missingInputMonitoring = true; mm.secureInput = true; mm.secureIsGlitch = true; mm.recording = true
         render(MenuPanelView(model: mm, actions: MenuActions()), "menu-panel-warnings", to: dir)
         for (name, app) in [("menubar-light", NSAppearance.Name.aqua), ("menubar-dark", .darkAqua)] {

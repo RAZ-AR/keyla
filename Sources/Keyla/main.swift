@@ -59,6 +59,16 @@ enum SelfTest {
             if got != expect { fails += 1 }
             print(got == expect ? "✅" : "❌", "на лету:", typed, "→", got ? other + "…" : "(ждать)")
         }
+        // A word you converted by hand before switches on its first letters, even if the dictionary doesn't know it.
+        let savedLearned = UserDefaults.standard.string(forKey: "learnedSwitch")
+        UserDefaults.standard.set("чызфсу", forKey: "learnedSwitch")          // "xspace" typed in the Russian layout
+        for (typed, expect) in [("чыз", true), ("чы", false)] {
+            let other = KeyLayout.convert(typed, from: ru, to: en)
+            let got = Detector.shouldSwitchPrefix(cur: typed, curLang: "ru", alt: other, altLang: "en")
+            if got != expect { fails += 1 }
+            print(got == expect ? "✅" : "❌", "ваше слово:", typed, "→", got ? other + "…" : "(ждать)")
+        }
+        UserDefaults.standard.set(savedLearned, forKey: "learnedSwitch")
         print("Apple Intelligence:", AppleModel.status)
         for (a, b, exp) in [("0.2.2", "0.2.1", true), ("0.10.0", "0.9.9", true), ("0.2.1", "0.2.1", false), ("0.2", "0.2.1", false), ("1.0", "0.9.9", true)] {
             let got = Updater.isNewer(a, than: b)

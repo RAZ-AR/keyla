@@ -137,6 +137,16 @@ enum AX {
         return rect
     }
 
+    /// Asking the app costs an IPC round trip (up to 50 ms in Telegram/Safari); fields don't change mid-word.
+    static var secureCheckedAt = Date.distantPast
+    private static var secureCached = false
+    static func isSecureFieldCached() -> Bool {
+        if Date().timeIntervalSince(secureCheckedAt) < 2 { return secureCached }
+        secureCached = isSecureField()
+        secureCheckedAt = Date()
+        return secureCached
+    }
+
     static func isSecureField() -> Bool {
         guard let el = focused() else { return false }
         var v: CFTypeRef?

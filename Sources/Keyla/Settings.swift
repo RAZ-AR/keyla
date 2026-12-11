@@ -11,7 +11,7 @@ enum Settings {
             "doubleShift": true,
             "autocorrect": false,
             "spellHints": true,
-            "grammarHints": true,
+            "grammarHints": false,
             "showHUD": true,
             "indicatorStyle": "mark",            // mark | smiley | text | flag | both
             "excludedApps": "com.apple.Terminal\ncom.googlecode.iterm2\ndev.warp.Warp-Stable",
@@ -35,8 +35,8 @@ enum Settings {
             "onboarded": false,
             "learnedSwitch": "",
             "instantSwitch": true,
-            "askToLearn": true,
-            "declinedWords": "",
+            "askToLearn": true,                  // now: remember my words automatically
+            "hintsShown": 0,
             "inlineMarks": true,
             "llmProvider": Keychain.get("anthropic")?.isEmpty == false ? "anthropic" : "apple",
         ])
@@ -55,6 +55,14 @@ enum Settings {
     static var inlineMarks: Bool { d.bool(forKey: "inlineMarks") }
     static var askToLearn: Bool { d.bool(forKey: "askToLearn") }
 
+    /// Popups near the cursor only teach: "⌫ undoes" is shown for the first 3 fixes, then Keyla stays silent.
+    static func teachHint() -> Bool {
+        let n = d.integer(forKey: "hintsShown")
+        guard n < 3 else { return false }
+        d.set(n + 1, forKey: "hintsShown")
+        return true
+    }
+
     // MARK: My words — the user's own vocabulary (Armenian in Latin/Cyrillic, slang, names…)
 
     /// Words the user corrected back this session but hasn't confirmed: left alone until Keyla restarts.
@@ -67,35 +75,63 @@ enum Settings {
     }
 
     static func remember(_ word: String) {
-        addException(word)
-        NSSpellChecker.shared.learnWord(word.lowercased())    // other apps stop underlining it too
-        unknownCounts[word.lowercased()] = nil
+        let w = word.lowercased()
+        addException(w)
+        NSSpellChecker.shared.learnWord(w)    // other apps stop underlining it too
+        Spell.forgetCache()
+        for key in ["unknownCounts", "undoCounts"] { var c = counts(key); c[w] = nil; d.set(c, forKey: key) }
     }
 
-    static var declined: Set<String> { Set(lines("declinedWords")) }
-    static func decline(_ word: String) {
+    /// Remembered without asking — listed in the menu so a wrong one is one click away.
+    static var recentWords: [String] { lines("recentWords") }
+    static func rememberQuietly(_ word: String) {
         let w = word.lowercased()
-        guard !declined.contains(w) else { return }
-        d.set((lines("declinedWords").suffix(300) + [w]).joined(separator: "\n"), forKey: "declinedWords")
-        unknownCounts[w] = nil
+        guard !exceptions.contains(w) else { return }
+        remember(w)
+        d.set((recentWords.filter { $0 != w }.suffix(11) + [w]).joined(separator: "\n"), forKey: "recentWords")
+    }
+    static func forget(_ word: String) {
+        let w = word.lowercased()
+        d.set(lines("exceptions").filter { $0.lowercased() != w }.joined(separator: "\n"), forKey: "exceptions")
+        d.set(recentWords.filter { $0 != w }.joined(separator: "\n"), forKey: "recentWords")
+        if NSSpellChecker.shared.hasLearnedWord(w) { NSSpellChecker.shared.unlearnWord(w) }
+        sessionIgnored.remove(w)
+        Spell.forgetCache()
     }
 
-    /// How many times each unknown word was typed and left as is.
-    static var unknownCounts: [String: Int] {
-        get { d.dictionary(forKey: "unknownCounts") as? [String: Int] ?? [:] }
-        set {
-            var v = newValue
-            if v.count > 500 { v = Dictionary(uniqueKeysWithValues: v.sorted { $0.value > $1.value }.prefix(300).map { ($0.key, $0.value) }) }
-            d.set(v, forKey: "unknownCounts")
-        }
-    }
-    /// Count one more use; returns the new total.
-    static func noteUnknown(_ word: String) -> Int {
+    /// Per-word counters: "unknownCounts" (typed, not in the dictionary), "undoCounts" (the user undid Keyla's fix).
+    static func counts(_ key: String) -> [String: Int] { d.dictionary(forKey: key) as? [String: Int] ?? [:] }
+    /// Count one more; returns the new total.
+    static func bump(_ key: String, _ word: String) -> Int {
         let w = word.lowercased()
-        var c = unknownCounts
+        var c = counts(key)
         c[w, default: 0] += 1
-        unknownCounts = c
+        if c.count > 500 { c = Dictionary(uniqueKeysWithValues: c.sorted { $0.value > $1.value }.prefix(300).map { ($0.key, $0.value) }) }
+        d.set(c, forKey: key)
         return c[w] ?? 1
+    }
+
+    /// One-time repair of lists filled by older versions:
+    /// - "never switch" entries that are really wrong-layout words ("ьфшд" = mail) blocked those words forever;
+    /// - "always switch" got 2-letter halves of words from double ⇧ pressed mid-word ("ру" = he…).
+    static func repairListsOnce() {
+        guard !d.bool(forKey: "listsRepaired1") else { return }
+        let layouts = LayoutManager.shared.layouts
+        func wrongLayout(_ w: String) -> Bool {
+            guard let cur = layouts.first(where: { $0.coverage(w) == w.filter(\.isLetter).count && !w.isEmpty }),
+                  !Spell.isValid(w, cur.lang) else { return false }
+            return LayoutManager.shared.alternates(for: cur).contains { Spell.isValid(Detector.core(KeyLayout.convert(w, from: cur, to: $0)), $0.lang) }
+        }
+        let exc = lines("exceptions"), keep = exc.filter { !wrongLayout($0) }
+        d.set(keep.joined(separator: "\n"), forKey: "exceptions")
+        let learned = lines("learnedSwitch")
+        let keepL = learned.filter { w in
+            guard w.count <= 2, let cur = layouts.first(where: { $0.coverage(w) == w.count }) else { return true }
+            return LayoutManager.shared.alternates(for: cur).contains { Spell.isValid(KeyLayout.convert(w, from: cur, to: $0), $0.lang) }
+        }
+        d.set(keepL.joined(separator: "\n"), forKey: "learnedSwitch")
+        d.set(true, forKey: "listsRepaired1")
+        Diag.log("lists repaired: never-switch -\(exc.count - keep.count) \(Set(exc).subtracting(keep).sorted()), always-switch -\(learned.count - keepL.count)")
     }
 
     /// Words the user converted by hand (double Shift) — always switch them next time.

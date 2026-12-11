@@ -12,11 +12,31 @@ enum Spell {
         return r
     }
 
+    // The tap waits for these answers on every key, and a dictionary call costs ~5 ms: remember them.
+    // shortcut: unbounded until 20k entries, then cleared wholesale; fine for one person's typing.
+    private static var validCache: [String: Bool] = [:]
+    private static var compCache: [String: Int] = [:]
+    static func forgetCache() { validCache = [:]; compCache = [:] }
+
     static func isValid(_ w: String, _ l: String) -> Bool {
+        let key = l + "|" + w
+        if let v = validCache[key] { return v }
         guard let sl = lang(l) else { return false }
         let r = NSSpellChecker.shared.checkSpelling(of: w, startingAt: 0, language: sl, wrap: false,
                                                     inSpellDocumentWithTag: 0, wordCount: nil)
+        if validCache.count > 20000 { validCache = [:] }
+        validCache[key] = r.location == NSNotFound
         return r.location == NSNotFound
+    }
+
+    /// How many dictionary words start with `prefix` (0 = none; the checker returns at most 20).
+    static func completionCount(_ prefix: String, _ l: String) -> Int {
+        let key = l + "|" + prefix
+        if let v = compCache[key] { return v }
+        let n = completions(prefix, l).count
+        if compCache.count > 20000 { compCache = [:] }
+        compCache[key] = n
+        return n
     }
 
     static func guesses(_ w: String, _ l: String) -> [String] {
@@ -143,8 +163,10 @@ enum Detector {
         if cur.dropFirst().contains(where: { $0.isUppercase }) && cur != cur.uppercased() { return false }
         let c = cur.lowercased()
         if Settings.exceptions.union(Settings.sessionIgnored).contains(where: { $0.hasPrefix(c) || ($0.count >= 3 && c.hasPrefix($0)) }) { return false }
-        guard Spell.completions(c, curLang).isEmpty else { return false }
-        return Spell.completions(alt.lowercased(), altLang).count >= 3
+        guard Spell.completionCount(c, curLang) == 0 else { return false }
+        // A word you converted by hand before ("скь" → crm, "рукьуы" → hermes): its start is enough.
+        if c.count >= 3, Settings.learnedSwitch.contains(where: { $0.count > c.count && $0.hasPrefix(c) }) { return true }
+        return Spell.completionCount(alt.lowercased(), altLang) >= 3
     }
 
     /// The most frequent short words. Used only for 1–3 letter words, where dictionaries are unreliable.

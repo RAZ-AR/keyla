@@ -125,6 +125,8 @@ private struct GeneralTab: View {
                 Text("Версия \(Updater.currentVersion)").font(K.text(13)).foregroundStyle(K.muted)
                 Spacer()
                 Button("Проверить сейчас") { Updater.shared.check(manual: true) }.buttonStyle(TextLinkStyle())
+                Button("Журнал") { NSWorkspace.shared.open(Diag.url) }.buttonStyle(TextLinkStyle()).padding(.leading, K.s3)
+                    .help("Где Keyla промахнулась: слова, приложения, задержки. Хранится только на этом Mac.")
             }
         }
     }
@@ -144,7 +146,7 @@ private struct SpellingTab: View {
     @AppStorage("autocorrect") var autocorrect = false
     @AppStorage("inlineMarks") var inline = true
     @AppStorage("askToLearn") var askToLearn = true
-    @AppStorage("grammarHints") var grammarHints = true
+    @AppStorage("grammarHints") var grammarHints = false
     @AppStorage("exceptions") var exceptions = ""
     @AppStorage("learnedSwitch") var learned = ""
 
@@ -159,7 +161,7 @@ private struct SpellingTab: View {
             Rule()
             Toggle("Проверять грамматику предложений", isOn: $grammarHints).toggleStyle(CircleToggleStyle())
             Rule()
-            Toggle("Предлагать запомнить мои слова", isOn: $askToLearn).toggleStyle(CircleToggleStyle())
+            Toggle("Запоминать мои слова сама", isOn: $askToLearn).toggleStyle(CircleToggleStyle())
             Rule()
             LineEditor(title: "Мои слова — не переключать, не исправлять, не подчёркивать", text: $exceptions)
                 .onChange(of: exceptions) { old, new in
@@ -170,7 +172,7 @@ private struct SpellingTab: View {
                     }
                 }
             LineEditor(title: "Выученные слова — переключать всегда", text: $learned)
-            Note(text: "Словари — системные macOS, работают офлайн. Нажмите на подчёркнутое слово — появятся варианты. Если вы отменяете исправление Keyla или часто пишете незнакомое словарям слово — армянское латиницей или кириллицей, жаргон, имя, — Keyla предложит его запомнить. ⌃⌥G на выделенном тексте открывает помощника письма.")
+            Note(text: "Словари — системные macOS, работают офлайн. Нажмите на подчёркнутое слово — появятся варианты. Слово, которое вы трижды написали или дважды вернули после исправления Keyla, — армянское, жаргон, имя — она запоминает сама. Новые слова видны в меню Keyla, там же их можно забыть. ⌃⌥G на выделенном тексте открывает помощника письма.")
         }
     }
 }

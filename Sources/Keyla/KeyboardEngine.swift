@@ -6,6 +6,7 @@ private func tapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEve
     guard let refcon else { return Unmanaged.passUnretained(event) }
     let engine = Unmanaged<KeyboardEngine>.fromOpaque(refcon).takeUnretainedValue()
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        Diag.log("tap disabled by \(type == .tapDisabledByTimeout ? "timeout" : "user input") in \(Diag.app) — keys were missed")
         if let t = engine.tap { CGEvent.tapEnable(tap: t, enable: true) }
         return Unmanaged.passUnretained(event)
     }
@@ -20,7 +21,11 @@ private func tapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEve
         return swallow ? nil : Unmanaged.passUnretained(event)
     }
     if type == .keyDown, engine.holdIfReplacing(event) { return nil }
-    return engine.handle(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
+    let started = DispatchTime.now().uptimeNanoseconds
+    let swallow = engine.handle(type: type, event: event)
+    let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e6
+    if ms > 25 { Diag.log(String(format: "slow key: %.0f ms in %@", ms, Diag.app)) }   // the key waited this long
+    return swallow ? nil : Unmanaged.passUnretained(event)
 }
 
 /// Watches keystrokes system-wide, rebuilds the current word from key codes and fixes
@@ -42,11 +47,13 @@ final class KeyboardEngine {
     /// `byKeyla`: the shown text is Keyla's conversion, so converting it back means "that was wrong".
     private struct LastWord { let strokes: [Stroke]; let shown: String; let layout: KeyLayout; let boundary: String; var byKeyla = false }
 
-    private var word: [Stroke] = [] { didSet { if word.isEmpty { midSwitch = nil; vetoWord = false; askWhenWordEnds = false } } }
+    private var word: [Stroke] = [] { didSet { if word.isEmpty { midSwitch = nil; vetoWord = false; undoneWord = false; learnAtEnd = nil } } }
     /// The user undid a switch inside this word — leave it alone until it ends.
     private var vetoWord = false
-    /// Ask "remember?" about the whole word once it's finished (the user undid a switch mid-word).
-    private var askWhenWordEnds = false
+    /// The user undid Keyla's switch mid-word: note the whole word once it's finished.
+    private var undoneWord = false
+    /// The user converted this word by hand mid-word: learn the whole word at its end, not the half typed so far.
+    private var learnAtEnd: KeyLayout?
     /// Set when the current word was switched while typing: (original layout, what was on screen).
     private var midSwitch: (from: KeyLayout, typed: String)?
     /// A one-letter word right before the current one ("z" before "ghbdtn") — fixed together with it.
@@ -138,6 +145,7 @@ final class KeyboardEngine {
         lastLang = nil
         langStreak = 0
         prevSingle = nil
+        AX.secureCheckedAt = .distantPast
         word = []
         lastWord = nil
         pendingUndo = nil
@@ -181,7 +189,8 @@ final class KeyboardEngine {
         if flags.contains(.maskCommand) || flags.contains(.maskControl) { resetAll(); return false }
 
         if kc == 51 { // Backspace
-            if let u = pendingUndo, Date().timeIntervalSince(u.time) < 6 {
+            // Only right after the fix: later, ⌫ is the user fixing a letter, not rejecting Keyla's change.
+            if let u = pendingUndo, Date().timeIntervalSince(u.time) < 1.2 {
                 pendingUndo = nil
                 undo(u)
                 return true
@@ -223,7 +232,7 @@ final class KeyboardEngine {
     // MARK: Instant switch while typing
 
     private func tryInstant(expect n: Int) {
-        guard word.count == n, midSwitch == nil, !vetoWord, let cur = layouts.current, !frontAppExcluded, !AX.isSecureField() else { return }
+        guard word.count == n, midSwitch == nil, !vetoWord, let cur = layouts.current, !frontAppExcluded, !AX.isSecureFieldCached() else { return }
         let typed = cur.text(word)
         for alt in layouts.alternates(for: cur) {
             let other = alt.text(word)
@@ -235,7 +244,7 @@ final class KeyboardEngine {
             Stats.bump("switch")
             pendingUndo = Undo(original: typed, replaced: other, boundary: "", fromLayout: cur, strokes: word)
             sentence = String(sentence.dropLast(typed.count)) + other
-            DispatchQueue.main.async { HUD.shared.show("\(typed) → \(other)…", "⌫ — отменить", badge: alt.short) }
+            if Settings.teachHint() { DispatchQueue.main.async { HUD.shared.show("\(typed) → \(other)…", "⌫ сразу — отменить", badge: alt.short) } }
             return
         }
     }
@@ -292,22 +301,17 @@ final class KeyboardEngine {
 
     private func wordEnded(boundary: String) -> Bool {
         let strokes = word
-        let vetoed = vetoWord, mid = midSwitch, askNow = askWhenWordEnds
+        let vetoed = vetoWord, mid = midSwitch, undone = undoneWord, learnFrom = learnAtEnd
         word = []
-        if askNow, let cur = layouts.current {
-            let w = Detector.core(cur.text(strokes))
-            Settings.sessionIgnored.insert(w.lowercased())
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                LearnPrompt.shared.ask(w, reason: "Больше не переключать раскладку на нём")
-            }
-        }
+        if undone, let cur = layouts.current { noteUndone(Detector.core(cur.text(strokes))) }
+        if let l = learnFrom, !strokes.isEmpty { Settings.learnSwitch(Detector.core(l.text(strokes))) }
         guard !strokes.isEmpty, let cur = layouts.current else {
             lastWord = nil
             sentence += boundary
             return false
         }
         let typed = cur.text(strokes)
-        let excluded = frontAppExcluded || AX.isSecureField()
+        let excluded = frontAppExcluded || AX.isSecureFieldCached()
 
         if let mid {                    // already switched while typing — ⌫ right after the space still undoes it
             bumpLang(cur.lang)
@@ -331,7 +335,7 @@ final class KeyboardEngine {
                 pendingUndo = Undo(original: typed, replaced: other, boundary: boundary, fromLayout: cur, strokes: strokes)
                 lastWord = LastWord(strokes: strokes, shown: other, layout: alt, boundary: boundary, byKeyla: true)
                 sentence = String(sentence.dropLast(typed.count)) + other + boundary
-                DispatchQueue.main.async { HUD.shared.show("\(typed) → \(other)", "⌫ — отменить", badge: alt.short) }
+                if Settings.teachHint() { DispatchQueue.main.async { HUD.shared.show("\(typed) → \(other)", "⌫ сразу — отменить", badge: alt.short) } }
                 return true
             }
             }
@@ -354,25 +358,18 @@ final class KeyboardEngine {
                 pendingUndo = Undo(original: typed, replaced: fixed, boundary: boundary, fromLayout: nil, strokes: strokes)
                 lastWord = nil
                 sentence = String(sentence.dropLast(typed.count + boundary.count)) + fixed + boundary
-                DispatchQueue.main.async { HUD.shared.show("\(core) → \(fix)", "⌫ — вернуть как было", badge: "Aa") }
+                if Settings.teachHint() { DispatchQueue.main.async { HUD.shared.show("\(core) → \(fix)", "⌫ сразу — вернуть как было", badge: "Aa") } }
                 return true
             }
-            // The same unknown word again and again → probably the user's own word: offer to remember it.
-            let uses = Settings.noteUnknown(core)
-            if uses >= 2 && !Settings.declined.contains(core.lowercased()) {   // "No" = it's a typo: keep flagging it
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    LearnPrompt.shared.ask(core, reason: "Пишете его уже \(uses) \(uses < 5 ? "раза" : "раз") — больше не подчёркивать")
-                }
+            // The same unknown word a third time → it's the user's word (Armenian, slang, a name): remember it
+            // quietly. It shows up in the menu, where one click forgets it.
+            if Settings.bump("unknownCounts", core) >= 3 && Settings.askToLearn {
+                Settings.rememberQuietly(core)
                 return false
             }
-            if Settings.spellHints {
-                let g = Spell.guesses(core, cur.lang).prefix(3)
-                let hud = { HUD.shared.show("\(core)?", g.isEmpty ? "Нет в словаре" : g.joined(separator: " · "), badge: "Aa", duration: 2.2) }
-                if Settings.inlineMarks {
-                    InlineMarks.shared.mark(core: core, typed: typed, boundary: boundary, lang: cur.lang, fallback: hud)
-                } else {
-                    DispatchQueue.main.async(execute: hud)
-                }
+            // Underline only, in place. Where the app can't tell where the word is, stay silent.
+            if Settings.spellHints && Settings.inlineMarks {
+                InlineMarks.shared.mark(core: core, typed: typed, boundary: boundary, lang: cur.lang, fallback: {})
             }
         }
 
@@ -397,20 +394,21 @@ final class KeyboardEngine {
     private func undo(_ u: Undo) {
         TextInjector.replace(deleting: u.replaced.count + u.boundary.count, with: u.original)
         if let from = u.fromLayout { layouts.select(from) }
-        // Leave it alone for now and ask whether it's one of the user's words.
-        let w = Detector.core(u.original)
         let midWord = u.boundary.isEmpty && u.fromLayout != nil
         word = u.fromLayout != nil ? u.strokes : []
         midSwitch = nil
         vetoWord = midWord
-        askWhenWordEnds = midWord
+        undoneWord = midWord          // the whole word is known only when it ends
         lastWord = nil
-        if midWord {
-            HUD.shared.show(u.original, "Вернул как было", badge: "↩")
-        } else {
-            Settings.sessionIgnored.insert(w.lowercased())
-            LearnPrompt.shared.ask(w, reason: u.fromLayout != nil ? "Больше не переключать раскладку на нём" : "Больше не исправлять его")
-        }
+        if !midWord { noteUndone(Detector.core(u.original)) }
+    }
+
+    /// The user rejected Keyla's change: leave the word alone now; the second time, remember it for good.
+    private func noteUndone(_ w: String) {
+        guard w.count >= 2 else { return }
+        Settings.sessionIgnored.insert(w.lowercased())
+        Diag.log("undone in \(Diag.app): \(w)")
+        if Settings.bump("undoCounts", w) >= 2 && Settings.askToLearn { Settings.rememberQuietly(w) }
     }
 
     // MARK: Manual conversion (double Shift)
@@ -421,32 +419,28 @@ final class KeyboardEngine {
 
         if !word.isEmpty, let alt = layouts.alternate(for: cur) {             // word in progress
             let shown = cur.text(word), other = alt.text(word)
-            if let m = midSwitch {                                           // undoing Keyla's instant switch
-                Settings.sessionIgnored.insert(m.typed.lowercased())
+            if midSwitch != nil {                                           // undoing Keyla's instant switch
                 vetoWord = true
-                askWhenWordEnds = true
+                undoneWord = true
+            } else {                                                        // Keyla missed it: learn the whole word at its end
+                learnAtEnd = cur
+                Diag.log("missed in \(Diag.app): \(shown) → \(other) (⇧⇧ mid-word)")
             }
-            else { Settings.learnSwitch(Detector.core(shown)) }
             midSwitch = nil
             TextInjector.replace(deleting: shown.count, with: other)
             layouts.select(alt)
-            HUD.shared.show("\(shown) → \(other)", badge: alt.short)
             return
         }
         if let lw = lastWord, let target = layouts.alternate(for: lw.layout) { // just-finished word
             let other = target.text(lw.strokes)
-            if lw.byKeyla {                                                   // undoing Keyla's switch
-                let w = Detector.core(other)
-                Settings.sessionIgnored.insert(w.lowercased())
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    LearnPrompt.shared.ask(w, reason: "Больше не переключать раскладку на нём")
-                }
+            if lw.byKeyla { noteUndone(Detector.core(other)) }               // undoing Keyla's switch
+            else {                                                            // Keyla missed it → remember it
+                Settings.learnSwitch(Detector.core(lw.shown))
+                Diag.log("missed in \(Diag.app): \(lw.shown) → \(other)")
             }
-            else { Settings.learnSwitch(Detector.core(lw.shown)) }          // user's own fix → remember it
             TextInjector.replace(deleting: lw.shown.count + lw.boundary.count, with: other + lw.boundary)
             layouts.select(target)
             lastWord = LastWord(strokes: lw.strokes, shown: other, layout: target, boundary: lw.boundary, byKeyla: true)
-            HUD.shared.show("\(lw.shown) → \(other)", badge: target.short)
             return
         }
         TextInjector.selectedText { [self] sel in                               // selection
@@ -458,7 +452,6 @@ final class KeyboardEngine {
             let converted = KeyLayout.convert(sel, from: from, to: to)
             TextInjector.paste(converted)
             layouts.select(to)
-            HUD.shared.show("Выделение → \(to.short)", badge: to.short)
         }
     }
 }

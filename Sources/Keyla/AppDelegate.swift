@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         Settings.registerDefaults()
         LayoutManager.shared.reload()
+        Settings.repairListsOnce()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.target = self
@@ -29,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: { [weak self] in self?.menuPanel.close(); self?.openSettings() },
             quit: { NSApp.terminate(nil) },
             lockScreen: { [weak self] in self?.menuPanel.close(); SecureInput.lockScreen() },
-            installUpdate: { Updater.shared.install() })
+            installUpdate: { Updater.shared.install() },
+            forgetWord: { [weak self] w in Settings.forget(w); self?.refreshPanel() })
         Updater.shared.onChange = { [weak self] in self?.refreshPanel() }
         Updater.shared.startAutomaticChecks()
         // After the user unlocks, see whether the lock actually cleared the Secure Input glitch.
@@ -151,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.updateBusy = Updater.shared.state == .downloading || Updater.shared.state == .installing
         m.recording = VoiceController.shared.isRecording
         m.switchesToday = UserDefaults.standard.integer(forKey: Stats.key("switch"))
+        m.recentWords = Settings.recentWords.reversed()
     }
 
     @objc private func togglePanel() {

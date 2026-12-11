@@ -16,6 +16,7 @@ final class MenuModel: ObservableObject {
     @Published var updateBusy = false
     @Published var recording = false
     @Published var switchesToday = 0
+    @Published var recentWords: [String] = []   // remembered automatically, newest first
 
     var current: Layout? { layouts.first { $0.id == currentID } }
 }
@@ -31,6 +32,7 @@ struct MenuActions {
     var quit: () -> Void = {}
     var lockScreen: () -> Void = {}
     var installUpdate: () -> Void = {}
+    var forgetWord: (String) -> Void = { _ in }
 }
 
 /// Row button: full-width hit area, subtle ink wash when pressed.
@@ -102,6 +104,26 @@ struct MenuPanelView: View {
             }
             .padding(.horizontal, K.s4).padding(.vertical, 2)
             Rule()
+
+            if !model.recentWords.isEmpty {
+                // Words Keyla learned on its own. A wrong one is one click away from being forgotten.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Запомнила ваши слова — нажмите, чтобы забыть").font(K.text(12)).foregroundStyle(K.muted)
+                    FlowRow(spacing: 6) {
+                        ForEach(model.recentWords, id: \.self) { w in
+                            Button { actions.forgetWord(w) } label: {
+                                Text("\(w)  ✕").font(K.text(13)).foregroundStyle(K.ink)
+                                    .padding(.horizontal, 10).padding(.vertical, 4)
+                                    .background(Capsule().fill(K.ink.opacity(0.07)))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Забыть слово \(w)")
+                        }
+                    }
+                }
+                .padding(.horizontal, K.s4).padding(.vertical, K.s3)
+                Rule()
+            }
 
             Button(action: actions.writer) { row("Помощник письма", "⌃⌥G") }.buttonStyle(RowStyle())
             Button(action: actions.convert) { row("Перевести последнее слово", "⇧⇧") }.buttonStyle(RowStyle())
