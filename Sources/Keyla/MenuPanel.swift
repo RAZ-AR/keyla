@@ -53,6 +53,7 @@ struct MenuPanelView: View {
     @AppStorage("autoSwitch") private var autoSwitch = true
     @AppStorage("autocorrect") private var autocorrect = false
     @AppStorage("spellHints") private var spellHints = true
+    @State private var appeared = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -61,13 +62,15 @@ struct MenuPanelView: View {
             // Hero: current layout as a giant code, like the reference's numerals
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
-                    KeylaMark(size: 30)
+                    KeylaMark(size: 30, hop: model.currentID)
                     Spacer(minLength: K.s3)
                     Text("Сейчас").font(K.text(12)).foregroundStyle(K.muted)
                     Text(model.current?.name ?? "—").font(K.text(15, .bold)).foregroundStyle(K.ink)
                 }
                 Spacer()
                 Text(model.current?.short ?? "··").font(K.numeral(84)).foregroundStyle(K.ink)
+                    .contentTransition(.numericText())
+                    .animation(K.spring, value: model.currentID)
                     .padding(.bottom, -10)
             }
             .frame(height: 112)
@@ -82,6 +85,7 @@ struct MenuPanelView: View {
                             ZStack {
                                 Circle().strokeBorder(K.ink, lineWidth: 1.5)
                                 Circle().fill(K.ink).scaleEffect(on ? 1 : 0.001)
+                                    .animation(K.spring, value: on)
                             }
                             .frame(width: 14, height: 14)
                             Text(l.name).font(K.text(14, on ? .bold : .regular)).foregroundStyle(K.ink)
@@ -111,12 +115,13 @@ struct MenuPanelView: View {
                     Text("Запомнила ваши слова — нажмите, чтобы забыть").font(K.text(12)).foregroundStyle(K.muted)
                     FlowRow(spacing: 6) {
                         ForEach(model.recentWords, id: \.self) { w in
-                            Button { actions.forgetWord(w) } label: {
+                            Button { withAnimation(K.spring) { actions.forgetWord(w) } } label: {
                                 Text("\(w)  ✕").font(K.text(13)).foregroundStyle(K.ink)
                                     .padding(.horizontal, 10).padding(.vertical, 4)
                                     .background(Capsule().fill(K.ink.opacity(0.07)))
                             }
                             .buttonStyle(.plain)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
                             .accessibilityLabel("Забыть слово \(w)")
                         }
                     }
@@ -149,6 +154,10 @@ struct MenuPanelView: View {
         .frame(width: 340)
         .background(K.paper)
         .tint(K.ink)
+        // Drops in from the menu bar: a few points down and up to full size, then still.
+        .scaleEffect(appeared || K.reduceMotion ? 1 : 0.97, anchor: .top)
+        .offset(y: appeared || K.reduceMotion ? 0 : -6)
+        .onAppear { withAnimation(K.spring) { appeared = true } }
     }
 
     @ViewBuilder private var warnings: some View {

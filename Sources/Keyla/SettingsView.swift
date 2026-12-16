@@ -6,16 +6,20 @@ struct SettingsView: View {
     @AppStorage(Stats.key("typo")) private var typos = 0
 
     private let tabs = [("general", "Основное"), ("spelling", "Правописание"), ("ai", "AI"), ("voice", "Голос")]
+    @Namespace private var tabLine
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             HStack(spacing: K.s4) {
                 ForEach(tabs, id: \.0) { id, title in
-                    Button { withAnimation(K.quick) { tab = id } } label: {
+                    Button { withAnimation(K.spring) { tab = id } } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(title).font(K.text(14, tab == id ? .bold : .regular)).foregroundStyle(tab == id ? K.ink : K.muted)
-                            Rectangle().fill(tab == id ? K.ink : .clear).frame(height: 2)
+                            ZStack {   // the underline slides to the chosen tab
+                                Rectangle().fill(.clear).frame(height: 2)
+                                if tab == id { Rectangle().fill(K.ink).frame(height: 2).matchedGeometryEffect(id: "tab", in: tabLine) }
+                            }
                         }
                         .fixedSize().contentShape(Rectangle())
                     }
@@ -34,6 +38,8 @@ struct SettingsView: View {
                     default: GeneralTab()
                     }
                 }
+                .id(tab)
+                .transition(.opacity.combined(with: .offset(y: K.reduceMotion ? 0 : 6)))
                 .padding(.horizontal, K.s5).padding(.vertical, K.s3)
             }
         }
@@ -57,8 +63,10 @@ struct SettingsView: View {
                 HStack(alignment: .firstTextBaseline, spacing: K.s2) {
                     Text("опечаток").font(K.text(12)).foregroundStyle(K.muted)
                     Text("\(typos)").font(K.numeral(34)).foregroundStyle(K.ink).monospacedDigit()
+                        .contentTransition(.numericText(value: Double(typos))).animation(K.spring, value: typos)
                 }
                 Text("\(switches)").font(K.numeral(120)).foregroundStyle(K.ink).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(switches))).animation(K.spring, value: switches)
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .padding(.bottom, -2)
                 Text("переключений сегодня").font(K.text(12)).foregroundStyle(K.muted)

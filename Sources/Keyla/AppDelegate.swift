@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var secureInputOn = false
     private let menuPanel = MenuPanelController()
     private var secureStillStuck = false
+    private var lastShownLayout: String?
+    private var hopTimer: Timer?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         Settings.registerDefaults()
@@ -185,10 +187,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.imagePosition = .imageLeading
             button.title = " " + l.short
             button.font = NSFont(name: "HelveticaNeue-Bold", size: 13) ?? .boldSystemFont(ofSize: 13)
+            if lastShownLayout != nil && lastShownLayout != l.id { hopMenuGlyph() }
         default: button.title = l.short
         }
         if secureInputOn { button.title = "🔒 " + button.title }
         button.toolTip = "Keyla — \(l.name)"
+        lastShownLayout = l.id
+    }
+
+    /// The only feedback for a switch outside the text itself: the dot in the menu bar mark hops once (~0.2 s).
+    private func hopMenuGlyph() {
+        hopTimer?.invalidate()
+        guard !K.reduceMotion else { return }
+        var frames: [CGFloat] = [0.55, 1, 0.8, 0.35, 0]
+        hopTimer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] t in
+            guard let b = self?.statusItem.button, Settings.indicatorStyle == "mark", !frames.isEmpty else { t.invalidate(); return }
+            b.image = MenuGlyph.image(height: 15, lift: frames.removeFirst())
+        }
     }
 
     // MARK: Actions

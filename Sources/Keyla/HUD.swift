@@ -81,9 +81,23 @@ final class HUD {
             origin.x = min(max(origin.x, f.minX + 4), f.maxX - size.width - 4)
             if origin.y < f.minY { origin.y = (anchor?.maxY ?? origin.y) + 6 }
         }
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
-        panel.alphaValue = 1
-        panel.orderFrontRegardless()
+        let target = NSRect(origin: origin, size: size)
+        if panel.isVisible && panel.alphaValue > 0.9 || K.reduceMotion {
+            panel.setFrame(target, display: true)          // already up (e.g. dictation level): just move
+            panel.alphaValue = 1
+            panel.orderFrontRegardless()
+        } else {
+            // Rises 4 pt into place while fading in — quick enough to never feel like waiting.
+            panel.setFrame(target.offsetBy(dx: 0, dy: -4), display: true)
+            panel.alphaValue = 0
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().setFrame(target, display: true)
+                panel.animator().alphaValue = 1
+            }
+        }
         hideWork?.cancel()
         if let duration {
             let w = DispatchWorkItem { [weak self] in self?.hide() }

@@ -20,17 +20,35 @@ enum K {
     // Spacing scale (8-based) and motion
     static let s1: CGFloat = 4, s2: CGFloat = 8, s3: CGFloat = 16, s4: CGFloat = 24, s5: CGFloat = 32
     static let quick = Animation.easeOut(duration: 0.16)
+    /// Things that move settle with a short, barely-bouncy spring; with Reduce Motion they just fade quickly.
+    static var spring: Animation { reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.32, dampingFraction: 0.8) }
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+}
+
+extension View {
+    /// The one signature gesture: the signal dot — Keyla's caret — hops when the layout changes.
+    func caretHop(_ trigger: some Equatable, height: CGFloat) -> some View {
+        keyframeAnimator(initialValue: 0.0, trigger: trigger) { content, lift in
+            content.offset(y: K.reduceMotion ? 0 : -lift)
+        } keyframes: { _ in
+            SpringKeyframe(height, duration: 0.12, spring: .snappy)
+            SpringKeyframe(0, duration: 0.28, spring: .bouncy(duration: 0.28, extraBounce: 0.1))
+        }
+    }
 }
 
 /// The Keyla mark: a big ink circle with a small signal "dot" — the caret that hops between layouts.
 struct KeylaMark: View {
     var size: CGFloat = 64
     var dot: Color = K.signal
+    /// Change it (e.g. to the current layout id) to make the dot hop.
+    var hop: String = ""
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             Circle().fill(K.ink)
             Circle().fill(dot)
                 .frame(width: size * 0.3, height: size * 0.3)
+                .caretHop(hop, height: size * 0.22)
                 .offset(x: size * 0.2, y: -size * 0.14)
         }
         .frame(width: size, height: size)
@@ -41,15 +59,19 @@ struct KeylaMark: View {
 /// Toggle as a circle: filled ink = on, hairline ring = off.
 struct CircleToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button { withAnimation(K.quick) { configuration.isOn.toggle() } } label: {
+        Button { configuration.isOn.toggle() } label: {
             HStack(spacing: K.s3) {
                 configuration.label.font(K.text(14)).foregroundStyle(K.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     Circle().strokeBorder(K.ink, lineWidth: 1.5)
+                    // Ink fills the ring, then the signal dot lands a beat later.
                     Circle().fill(K.ink).scaleEffect(configuration.isOn ? 1 : 0.001)
+                        .animation(K.spring, value: configuration.isOn)
                     Circle().fill(K.signal).frame(width: 8, height: 8)
-                        .offset(x: -4, y: 4).opacity(configuration.isOn ? 1 : 0)
+                        .scaleEffect(configuration.isOn ? 1 : 0.2).opacity(configuration.isOn ? 1 : 0)
+                        .animation(K.spring.delay(configuration.isOn ? 0.07 : 0), value: configuration.isOn)
+                        .offset(x: -4, y: 4)
                 }
                 .frame(width: 24, height: 24)
             }
@@ -66,6 +88,7 @@ struct OptionRow<T: Hashable>: View {
     let title: String
     @Binding var value: T
     let options: [(String, T)]
+    @Namespace private var ns
     var body: some View {
         VStack(alignment: .leading, spacing: K.s2) {
             Text(title).font(K.text(12, .medium)).foregroundStyle(K.muted)
@@ -73,11 +96,13 @@ struct OptionRow<T: Hashable>: View {
                 ForEach(options.indices, id: \.self) { i in
                     let (label, v) = options[i]
                     let on = v == value
-                    Button { withAnimation(K.quick) { value = v } } label: {
+                    Button { withAnimation(K.spring) { value = v } } label: {
                         Text(label).font(K.text(13, on ? .bold : .regular))
                             .foregroundStyle(on ? K.paper : K.ink)
                             .padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Capsule().fill(on ? K.ink : .clear))
+                            .background {   // the ink capsule slides to the chosen option
+                                if on { Capsule().fill(K.ink).matchedGeometryEffect(id: "selection", in: ns) }
+                            }
                             .fixedSize()
                             .contentShape(Capsule())
                     }
@@ -194,11 +219,12 @@ enum Stats {
 
 /// Menu bar glyph: the Keyla mark as a template image (adapts to light/dark menu bar).
 enum MenuGlyph {
-    static func image(height: CGFloat = 16) -> NSImage {
+    /// `lift` 0…1 raises the dot (the caret) inside the circle, for the hop on a layout switch.
+    static func image(height: CGFloat = 16, lift: CGFloat = 0) -> NSImage {
         let img = NSImage(size: NSSize(width: height, height: height), flipped: false) { r in
             let big = NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5))
             let d = r.width * 0.34
-            let hole = NSBezierPath(ovalIn: NSRect(x: r.width * 0.16, y: r.height * 0.14, width: d, height: d))
+            let hole = NSBezierPath(ovalIn: NSRect(x: r.width * 0.16, y: r.height * (0.14 + 0.2 * lift), width: d, height: d))
             big.append(hole)
             big.windingRule = .evenOdd
             NSColor.black.setFill()

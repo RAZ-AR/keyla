@@ -109,6 +109,7 @@ struct OnboardingView: View {
                     Circle().fill(K.signal).frame(width: 8, height: 8).offset(x: -4, y: 4)
                 }
                 .frame(width: 24, height: 24)
+                .transition(.scale(scale: 0.3).combined(with: .opacity))
                 .accessibilityLabel("готово")
             } else {
                 Button(action.0 + " →", action: action.1)
@@ -118,7 +119,7 @@ struct OnboardingView: View {
             }
         }
         .padding(.horizontal, K.s5).padding(.vertical, 14)
-        .animation(K.quick, value: done)
+        .animation(K.spring, value: done)
     }
 }
 

@@ -164,18 +164,36 @@ final class InlineMarks {
 
 private final class MarkView: NSView {
     var onClick: (() -> Void)?
+    private let dots = CAShapeLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 2, y: 1.5))
+        path.addLine(to: CGPoint(x: frame.width - 1, y: 1.5))
+        dots.path = path
+        dots.strokeColor = K.nsSignal.cgColor
+        dots.fillColor = nil
+        dots.lineWidth = 2
+        dots.lineCap = .round
+        dots.lineDashPattern = [0.1, 4]   // round dots
+        layer?.addSublayer(dots)
+        guard !K.reduceMotion else { return }
+        // The dotted line draws itself under the word, left to right, like a pen stroke.
+        let a = CABasicAnimation(keyPath: "strokeEnd")
+        a.fromValue = 0
+        a.toValue = 1
+        a.duration = 0.24
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        dots.add(a, forKey: "draw")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
     override func draw(_ dirtyRect: NSRect) {
         // A faint wash over the word. Also needed for clicks: fully transparent pixels let the mouse fall through.
-        NSColor(red: 0.937, green: 0.290, blue: 0.180, alpha: 0.07).setFill()
+        K.nsSignal.withAlphaComponent(0.07).setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 2, yRadius: 2).fill()
-        let path = NSBezierPath()
-        path.lineWidth = 2
-        path.lineCapStyle = .round
-        path.setLineDash([0.1, 4], count: 2, phase: 0)   // round dots
-        path.move(to: NSPoint(x: 2, y: 1.5))
-        path.line(to: NSPoint(x: bounds.width - 1, y: 1.5))
-        NSColor(red: 0.937, green: 0.290, blue: 0.180, alpha: 1).setStroke()   // K.signal
-        path.stroke()
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { onClick?() }
