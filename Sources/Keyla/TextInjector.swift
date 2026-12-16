@@ -155,7 +155,8 @@ enum AX {
     }
 
     /// Caret rectangle in Cocoa screen coordinates, if the app exposes it.
-    static func caretRect() -> NSRect? {
+    /// Caret bounds in global top-left coordinates. Safe off the main thread.
+    static func caretCGRect() -> CGRect? {
         guard let el = focused() else { return nil }
         var rangeV: CFTypeRef?
         guard AXUIElementCopyAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, &rangeV) == .success,
@@ -165,6 +166,23 @@ enum AX {
                                                          rangeV, &boundsV) == .success, let boundsV else { return nil }
         var r = CGRect.zero
         guard AXValueGetValue(boundsV as! AXValue, .cgRect, &r), r.width >= 0, r.origin != .zero else { return nil }
+        return r
+    }
+
+    /// The caret's full line box: many apps return a zero-height rect for an empty range,
+    /// so measure the character before the caret when it is on the same line.
+    static func caretLineCGRect() -> CGRect? {
+        guard let el = focused(), let sel = selectedRange(el) else { return nil }
+        let caret = bounds(el, CFRange(location: sel.location + sel.length, length: 0))
+        if sel.location > 0, let ch = string(el, CFRange(location: sel.location - 1, length: 1)), ch != "\n", ch != "\r",
+           let prev = bounds(el, CFRange(location: sel.location - 1, length: 1)), prev.height > 4 {
+            return CGRect(x: max(prev.maxX, caret?.minX ?? 0), y: prev.minY, width: 0, height: prev.height)
+        }
+        return caret
+    }
+
+    static func caretRect() -> NSRect? {
+        guard let r = caretCGRect() else { return nil }
         let h = NSScreen.screens.first?.frame.height ?? 0
         return NSRect(x: r.minX, y: h - r.maxY, width: max(r.width, 1), height: max(r.height, 1))
     }

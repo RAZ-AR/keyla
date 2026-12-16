@@ -25,34 +25,15 @@ enum K {
     static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 }
 
-extension View {
-    /// The one signature gesture: the signal dot — Keyla's caret — hops when the layout changes.
-    func caretHop(_ trigger: some Equatable, height: CGFloat) -> some View {
-        keyframeAnimator(initialValue: 0.0, trigger: trigger) { content, lift in
-            content.offset(y: K.reduceMotion ? 0 : -lift)
-        } keyframes: { _ in
-            SpringKeyframe(height, duration: 0.12, spring: .snappy)
-            SpringKeyframe(0, duration: 0.28, spring: .bouncy(duration: 0.28, extraBounce: 0.1))
-        }
-    }
-}
-
-/// The Keyla mark: a big ink circle with a small signal "dot" — the caret that hops between layouts.
+/// The Keyla mark: the mascot. Change `hop` (e.g. to the current layout id) to make it flip.
 struct KeylaMark: View {
     var size: CGFloat = 64
-    var dot: Color = K.signal
-    /// Change it (e.g. to the current layout id) to make the dot hop.
     var hop: String = ""
+    @StateObject private var motion = MascotMotion()
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Circle().fill(K.ink)
-            Circle().fill(dot)
-                .frame(width: size * 0.3, height: size * 0.3)
-                .caretHop(hop, height: size * 0.22)
-                .offset(x: size * 0.2, y: -size * 0.14)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        MascotView(motion: motion)
+            .frame(width: size, height: size)
+            .onChange(of: hop) { motion.flip() }
     }
 }
 
@@ -214,24 +195,5 @@ enum Stats {
     static func bump(_ name: String) {
         let k = key(name)
         UserDefaults.standard.set(UserDefaults.standard.integer(forKey: k) + 1, forKey: k)
-    }
-}
-
-/// Menu bar glyph: the Keyla mark as a template image (adapts to light/dark menu bar).
-enum MenuGlyph {
-    /// `lift` 0…1 raises the dot (the caret) inside the circle, for the hop on a layout switch.
-    static func image(height: CGFloat = 16, lift: CGFloat = 0) -> NSImage {
-        let img = NSImage(size: NSSize(width: height, height: height), flipped: false) { r in
-            let big = NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5))
-            let d = r.width * 0.34
-            let hole = NSBezierPath(ovalIn: NSRect(x: r.width * 0.16, y: r.height * (0.14 + 0.2 * lift), width: d, height: d))
-            big.append(hole)
-            big.windingRule = .evenOdd
-            NSColor.black.setFill()
-            big.fill()
-            return true
-        }
-        img.isTemplate = true
-        return img
     }
 }

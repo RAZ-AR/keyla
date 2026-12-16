@@ -38,6 +38,8 @@ enum Settings {
             "askToLearn": true,                  // now: remember my words automatically
             "hintsShown": 0,
             "inlineMarks": true,
+            "caretMascot": true,
+            "mascotFlip": true,
             "llmProvider": Keychain.get("anthropic")?.isEmpty == false ? "anthropic" : "apple",
         ])
     }

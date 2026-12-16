@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.updateIndicator()
         }
         UserDefaults.standard.addObserver(self, forKeyPath: "indicatorStyle", options: [], context: nil)
+        UserDefaults.standard.addObserver(self, forKeyPath: "autoSwitch", options: [], context: nil)
         // Secure Input (password fields, or a stuck loginwindow) hides all keystrokes from Keyla.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             let on = SecureInput.isOn
@@ -169,7 +170,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem?.button else { return }
         button.image = nil
         button.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        guard isReady else { button.title = "⚠️ Keyla"; return }
+        guard isReady else {
+            if Settings.indicatorStyle == "mark" {
+                button.image = MenuGlyph.image(height: 16, state: .needsAccess)
+                button.imagePosition = .imageLeading
+                button.title = " Keyla"
+            } else { button.title = "⚠️ Keyla" }
+            return
+        }
         guard let l = LayoutManager.shared.current else { button.title = "⌨️"; return }
         switch Settings.indicatorStyle {
         case "flag": button.title = l.flag
@@ -183,26 +191,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.title = " " + l.flag
             button.font = NSFont.systemFont(ofSize: 15)
         case "mark":
-            button.image = MenuGlyph.image(height: 15)
+            button.image = MenuGlyph.image(height: 16, state: glyphState)
             button.imagePosition = .imageLeading
             button.title = " " + l.short
             button.font = NSFont(name: "HelveticaNeue-Bold", size: 13) ?? .boldSystemFont(ofSize: 13)
-            if lastShownLayout != nil && lastShownLayout != l.id { hopMenuGlyph() }
         default: button.title = l.short
         }
-        if secureInputOn { button.title = "🔒 " + button.title }
+        if secureInputOn && Settings.indicatorStyle != "mark" { button.title = "🔒 " + button.title }
         button.toolTip = "Keyla — \(l.name)"
+        if lastShownLayout != nil && lastShownLayout != l.id {
+            flipMenuGlyph()
+            CaretMascot.shared.flip()
+        }
         lastShownLayout = l.id
     }
 
-    /// The only feedback for a switch outside the text itself: the dot in the menu bar mark hops once (~0.2 s).
-    private func hopMenuGlyph() {
+    private var glyphState: MenuGlyph.State {
+        secureInputOn ? .secure : (Settings.autoSwitch ? .normal : .paused)
+    }
+
+    /// On a layout switch the menu bar mascot does a somersault (~0.56 s, 14 frames).
+    private func flipMenuGlyph() {
         hopTimer?.invalidate()
-        guard !K.reduceMotion else { return }
-        var frames: [CGFloat] = [0.55, 1, 0.8, 0.35, 0]
-        hopTimer = Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] t in
-            guard let b = self?.statusItem.button, Settings.indicatorStyle == "mark", !frames.isEmpty else { t.invalidate(); return }
-            b.image = MenuGlyph.image(height: 15, lift: frames.removeFirst())
+        guard Settings.indicatorStyle == "mark", UserDefaults.standard.bool(forKey: "mascotFlip") else { return }
+        let frames = 14, start = Date()
+        hopTimer = Timer.scheduledTimer(withTimeInterval: Mascot.flipDuration / Double(frames), repeats: true) { [weak self] t in
+            guard let self, let b = self.statusItem.button, Settings.indicatorStyle == "mark" else { t.invalidate(); return }
+            let p = CGFloat(Date().timeIntervalSince(start) / Mascot.flipDuration)
+            b.image = MenuGlyph.image(height: 16, pose: Mascot.flipPose(p), state: self.glyphState)
+            if p >= 1 { t.invalidate() }
         }
     }
 

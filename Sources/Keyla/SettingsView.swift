@@ -96,6 +96,8 @@ private struct GeneralTab: View {
     @AppStorage("instantSwitch") var instant = true
     @AppStorage("launchAtLogin") var launchAtLogin = true
     @AppStorage("autoUpdateCheck") var autoUpdate = true
+    @AppStorage("caretMascot") var caretMascot = true
+    @AppStorage("mascotFlip") var mascotFlip = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -114,8 +116,12 @@ private struct GeneralTab: View {
             Rule()
             Toggle("Подсказка у курсора", isOn: $showHUD).toggleStyle(CircleToggleStyle())
             Rule()
+            Toggle("Маскот у курсора — шагает за текстом", isOn: $caretMascot).toggleStyle(CircleToggleStyle())
+            Rule()
+            Toggle("Сальто при смене раскладки", isOn: $mascotFlip).toggleStyle(CircleToggleStyle())
+            Rule()
             OptionRow(title: "Значок в строке меню", value: $indicatorStyle,
-                      options: [("● RU", "mark"), ("☺︎ 🇷🇺", "smiley"), ("RU", "text"), ("🇷🇺", "flag")])
+                      options: [("Маскот RU", "mark"), ("☺︎ 🇷🇺", "smiley"), ("RU", "text"), ("🇷🇺", "flag")])
             Rule()
             OptionRow(title: "Пара раскладок", value: $paired, options: pairOptions)
             Rule()

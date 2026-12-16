@@ -83,3 +83,40 @@ enum Snapshots {
         }
     }
 }
+
+/// `Keyla --iconset <dir.iconset>` draws the app icon from the mascot geometry; then `iconutil -c icns`.
+enum IconArt {
+    static func run(_ path: String) {
+        let dir = URL(fileURLWithPath: path)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for base in [16, 32, 128, 256, 512] {
+            for scale in [1, 2] {
+                let px = base * scale
+                let name = "icon_\(base)x\(base)" + (scale == 2 ? "@2x" : "") + ".png"
+                try? png(px)?.write(to: dir.appendingPathComponent(name))
+            }
+        }
+        print("✓ iconset", path)
+    }
+
+    /// macOS grid: the tile is 824/1024 of the canvas, corner radius ~185/1024. Paper tile, ink mascot.
+    static func png(_ px: Int) -> Data? {
+        let s = CGFloat(px)
+        guard let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: s); ctx.scaleBy(x: 1, y: -1)        // y down, like the mascot geometry
+        let tile = CGRect(x: s * 100 / 1024, y: s * 92 / 1024, width: s * 824 / 1024, height: s * 824 / 1024)
+        let shape = CGPath(roundedRect: tile, cornerWidth: s * 185 / 1024, cornerHeight: s * 185 / 1024, transform: nil)
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: s * 10 / 1024), blur: s * 24 / 1024,
+                      color: CGColor(gray: 0, alpha: 0.28))
+        ctx.addPath(shape); ctx.setFillColor(NSColor(K.paper).cgColor); ctx.fillPath()
+        ctx.restoreGState()
+        let m = tile.insetBy(dx: tile.width * 0.13, dy: tile.width * 0.13).offsetBy(dx: 0, dy: tile.width * 0.03)
+        Mascot.draw(ctx, in: m, style: .init(body: K.nsInk.cgColor, eye: CGColor(gray: 1, alpha: 1),
+                                             pupil: K.nsSignal.cgColor, simple: px <= 32))
+        guard let img = ctx.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])
+    }
+}

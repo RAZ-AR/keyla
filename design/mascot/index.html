@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyla — маскот</title>
+<style>
+  :root{
+    --signal:#EF4A2E; --ink:#0D0D0D; --paper:#DAD4CB; --muted:#5E5A55; --white:#FFFFFF;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+    --r1:6px; --r2:12px; --r3:22px;
+    --font:"Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);background:var(--white);-webkit-font-smoothing:antialiased}
+  main{max-width:1180px;margin:0 auto;padding:var(--s7) var(--s5) var(--s8)}
+  h1{font-size:56px;line-height:1;letter-spacing:-.03em;margin:0}
+  h2{font-size:22px;letter-spacing:-.01em;margin:0}
+  p{margin:0;line-height:1.45}
+  .lead{max-width:640px;color:var(--muted);font-size:17px;margin-top:var(--s4)}
+  .num{font-size:13px;font-weight:700;color:var(--signal);letter-spacing:.08em}
+  section{border-top:2px solid var(--ink);padding-top:var(--s5);margin-top:var(--s7);display:grid;grid-template-columns:260px 1fr;gap:var(--s6)}
+  section .cap p{color:var(--muted);font-size:14px;margin-top:var(--s2)}
+  section .cap .num{display:block;margin-bottom:var(--s2)}
+  .why{margin-top:var(--s4);border-left:3px solid var(--signal);padding-left:var(--s3);font-size:13px;color:var(--ink)}
+  .row{display:flex;gap:var(--s5);flex-wrap:wrap;align-items:flex-end}
+  .tile{background:var(--paper);border-radius:var(--r2);padding:var(--s5);display:flex;flex-direction:column;gap:var(--s3);align-items:center}
+  .label{font-size:12px;color:var(--muted)}
+  button{font:inherit;font-size:14px;font-weight:700;border:2px solid var(--ink);background:var(--white);color:var(--ink);border-radius:999px;padding:var(--s2) var(--s4);cursor:pointer;min-height:40px}
+  button:hover{background:var(--ink);color:var(--white)}
+  button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+
+  /* ── mascot ───────────────────────────────── */
+  .m{display:inline-block;line-height:0;color:var(--ink)}
+  .m svg{overflow:visible;width:100%;height:100%}
+  .m .whole,.m .bodyg,.m .eye,.m .legl,.m .legr{transform-box:view-box}
+  .m .whole{transform-origin:50px 50px}
+  .m .bodyg{transform-origin:50px 60px}
+  .m .eye{transform-origin:50px 40px}
+  .m .legl{transform-origin:44px 60px}
+  .m .legr{transform-origin:56px 60px}
+  .m .pupil{transition:transform .18s ease-out}
+  .m.flip .whole{animation:flip .56s cubic-bezier(.3,.7,.3,1)}
+  .m.stepA .legl{animation:legF .22s ease-out}.m.stepA .legr{animation:legB .22s ease-out}
+  .m.stepB .legl{animation:legB .22s ease-out}.m.stepB .legr{animation:legF .22s ease-out}
+  .m.stepA .bodyg,.m.stepB .bodyg{animation:bob .22s ease-out}
+  .m.blink .eye{animation:blink .14s ease-in-out}
+  @keyframes flip{
+    0%{transform:none}
+    14%{transform:translateY(5px) scale(1.06,.86)}
+    50%{transform:translateY(-34px) rotate(-200deg)}
+    80%{transform:translateY(-6px) rotate(-345deg)}
+    90%{transform:translateY(3px) rotate(-360deg) scale(1.08,.88)}
+    100%{transform:rotate(-360deg)}
+  }
+  @keyframes legF{50%{transform:rotate(-24deg)}}
+  @keyframes legB{50%{transform:rotate(16deg)}}
+  @keyframes bob{50%{transform:translateY(-3px)}}
+  @keyframes blink{50%{transform:scaleY(.08)}}
+  /* Reduce Motion: no spin, no steps — a short fade swap */
+  body.rm .m.flip .whole{animation:swap .2s ease-out}
+  body.rm .m.stepA *,body.rm .m.stepB *{animation:none!important}
+  @keyframes swap{40%{opacity:.25;transform:scale(.9)}}
+  @media (prefers-reduced-motion: reduce){
+    .m.flip .whole{animation:swap .2s ease-out}
+    .m.stepA *,.m.stepB *{animation:none!important}
+  }
+
+  /* ── 01 mark ── */
+  .icon{width:180px;height:180px;border-radius:40px;display:grid;place-items:center;background:var(--paper);box-shadow:0 1px 0 rgba(13,13,13,.08),0 12px 28px rgba(13,13,13,.12)}
+  .icon.dark{background:var(--ink)}
+  .icon .m{width:118px;height:118px}
+  .icon.dark .m{color:var(--paper)}
+  .lockup{display:flex;align-items:center;gap:var(--s3)}
+  .lockup .m{width:64px;height:64px}
+  .lockup b{font-size:56px;letter-spacing:-.04em}
+
+  /* ── 02 menu bar ── */
+  .bar{height:28px;border-radius:var(--r1);display:flex;align-items:center;justify-content:flex-end;gap:var(--s4);padding:0 var(--s4);font-size:13px;width:420px;max-width:100%}
+  .bar.light{background:#ECECEC;color:var(--ink)}
+  .bar.dark{background:#1E1E1E;color:#F2F2F2}
+  .kitem{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:5px;cursor:pointer;border:0;background:none;color:inherit;font-weight:700;min-height:22px;font-size:12px}
+  .kitem:hover{background:rgba(128,128,128,.25);color:inherit}
+  .kitem .m{width:16px;height:16px;color:currentColor}
+  .kitem .code{display:inline-block;min-width:16px;text-align:left}
+  .film{display:flex;gap:var(--s4);align-items:flex-end;margin-top:var(--s5)}
+  .film .fr{display:flex;flex-direction:column;align-items:center;gap:var(--s2)}
+  .film .m{width:44px;height:44px}
+
+  /* ── 03 caret ── */
+  .doc{background:var(--white);border:2px solid var(--ink);border-radius:var(--r2);padding:var(--s5);min-height:150px;font-size:22px;line-height:1.6;position:relative;cursor:text;max-width:620px}
+  .doc .ph{color:var(--muted)}
+  .caret{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-.18em;animation:cb 1s steps(1) infinite}
+  @keyframes cb{50%{opacity:0}}
+  .rider{position:absolute;width:36px;height:36px;transition:left .12s ease-out,top .12s ease-out,opacity .2s;pointer-events:none}
+  .rider.off{opacity:0}
+  .controls{display:flex;gap:var(--s3);margin-top:var(--s4);flex-wrap:wrap}
+  .hint{font-size:13px;color:var(--muted);margin-top:var(--s3)}
+
+  /* ── 04 settings ── */
+  .panel{background:var(--paper);border-radius:var(--r2);padding:var(--s5);width:380px;max-width:100%}
+  .opt{display:flex;justify-content:space-between;align-items:center;gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid rgba(13,13,13,.15);cursor:pointer}
+  .opt:last-child{border-bottom:0}
+  .opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .tog{appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);margin:0;position:relative;flex:none;cursor:pointer;transition:background .2s}
+  .tog:checked{background:var(--ink)}
+  .tog:checked::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--signal)}
+  .tog:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+
+  /* ── 05 states ── */
+  .state .m{width:72px;height:72px}
+  .state.paused .m{color:var(--muted)}
+
+  @media (max-width:820px){
+    section{grid-template-columns:1fr;gap:var(--s4)}
+    h1{font-size:40px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="lockup"><span class="m" data-m data-blink></span><b>Keyla</b></div>
+  <p class="lead">Маскот Keyla: колючая звезда с одним глазом и двумя ногами. Он заменяет знак, иконку и значок в строке меню и живёт у курсора. На смену раскладки делает сальто, пока вы печатаете — шагает впереди текста. Всё ниже живое: нажимайте.</p>
+
+  <!-- 01 -->
+  <section aria-labelledby="h1s">
+    <div class="cap"><span class="num">01 — ЗНАК</span><h2 id="h1s">Логотип и иконка</h2>
+      <p>Тело чёрное, глаз белый, зрачок — фирменный оранжевый. На тёмной иконке тело становится бумажным.</p>
+      <p class="why">Оранжевый только в зрачке: один акцент на всю систему, как и раньше в Keyla.</p></div>
+    <div class="row">
+      <div><div class="icon"><span class="m" data-m data-blink></span></div><p class="label" style="margin-top:8px">Иконка, светлая</p></div>
+      <div><div class="icon dark"><span class="m" data-m data-blink data-eye="var(--white)"></span></div><p class="label" style="margin-top:8px">Иконка, тёмная</p></div>
+      <div class="tile"><span class="m" data-m style="width:32px;height:32px"></span><span class="label">32 pt</span></div>
+      <div class="tile"><span class="m" data-m data-simple style="width:16px;height:16px"></span><span class="label">16 pt, упрощён</span></div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section aria-labelledby="h2s">
+    <div class="cap"><span class="num">02 — СТРОКА МЕНЮ</span><h2 id="h2s">Сальто при смене раскладки</h2>
+      <p>Нажмите на значок Keyla, чтобы переключить раскладку. Маскот приседает, прыгает, делает оборот и пружинит при приземлении — около 0,56 с. Код меняется в момент оборота.</p>
+      <p class="why">В 16 pt лучей 9, а не 12, ноги короче — иначе силуэт сливается в пятно. Глаз прозрачный, поэтому значок работает и на светлой, и на тёмной строке.</p></div>
+    <div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="bar light"><span>100%</span><button class="kitem" data-switch aria-label="Сменить раскладку"><span class="m" data-m data-simple data-eye="#ECECEC"></span><span class="code">RU</span></button><span>14:32</span></div>
+        <div class="bar dark"><span>100%</span><button class="kitem" data-switch aria-label="Сменить раскладку"><span class="m" data-m data-simple data-eye="#1E1E1E"></span><span class="code">RU</span></button><span>14:32</span></div>
+      </div>
+      <div class="film" aria-label="Раскадровка сальто">
+        <div class="fr"><span class="m" data-m></span><span class="label">0 мс</span></div>
+        <div class="fr"><span class="m" data-m data-pose="translateY(5px) scale(1.06,.86)"></span><span class="label">80 · присед</span></div>
+        <div class="fr"><span class="m" data-m data-pose="translateY(-34px) rotate(-200deg)"></span><span class="label">280 · в воздухе</span></div>
+        <div class="fr"><span class="m" data-m data-pose="translateY(-6px) rotate(-345deg)"></span><span class="label">450 · снижение</span></div>
+        <div class="fr"><span class="m" data-m data-pose="translateY(3px) scale(1.08,.88)"></span><span class="label">500 · пружина</span></div>
+        <div class="fr"><span class="m" data-m></span><span class="label">560 · стоит</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section aria-labelledby="h3s">
+    <div class="cap"><span class="num">03 — У КУРСОРА</span><h2 id="h3s">Идёт впереди текста</h2>
+      <p>Маскот 36 pt стоит на строке сразу за курсором. Каждое нажатие — шаг, ноги чередуются. Keyla исправила раскладку — сальто на месте. Пауза в печати — стоит и моргает.</p>
+      <p class="why">Он всегда справа от курсора и ниже верхней границы строки, поэтому не закрывает уже набранное. Это ответ на «окошко мешает».</p></div>
+    <div>
+      <div class="doc" id="doc" tabindex="0" role="textbox" aria-label="Поле для пробы: печатайте"><span id="txt"></span><span class="caret" id="caret"></span><span class="ph" id="ph"> Нажмите «Проиграть» или печатайте сами</span>
+        <span class="m rider" id="rider" data-m data-blink></span></div>
+      <div class="controls">
+        <button id="play">Проиграть: «ghbdtn» → «привет»</button>
+        <button id="flipBtn">Сальто</button>
+        <button id="clear">Очистить</button>
+      </div>
+      <p class="hint">Сценарий: набираете «gh» — Keyla узнаёт русский со второй буквы, меняет на «пр», маскот делает сальто, дальше идёт за текстом.</p>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section aria-labelledby="h4s">
+    <div class="cap"><span class="num">04 — НАСТРОЙКИ</span><h2 id="h4s">Выключается одной галочкой</h2>
+      <p>Маскот у курсора — по желанию. Знак в строке меню остаётся всегда. При «Уменьшении движения» в macOS сальто и шаги заменяются коротким затуханием.</p></div>
+    <div class="panel">
+      <label class="opt"><span>Маскот у курсора<small>Шагает за текстом, пока вы печатаете</small></span><input type="checkbox" class="tog" id="optRider" checked></label>
+      <label class="opt"><span>Сальто при смене раскладки<small>В строке меню и у курсора</small></span><input type="checkbox" class="tog" id="optFlip" checked></label>
+      <label class="opt"><span>Уменьшение движения<small>Имитация системной настройки — для проверки</small></span><input type="checkbox" class="tog" id="optRm"></label>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section aria-labelledby="h5s">
+    <div class="cap"><span class="num">05 — СОСТОЯНИЯ</span><h2 id="h5s">Что маскот говорит без слов</h2>
+      <p>Значок в строке меню показывает состояние Keyla позой и глазом, без отдельных иконок.</p></div>
+    <div class="row">
+      <div class="tile state"><span class="m" data-m data-blink></span><b>Работает</b><span class="label">Глаз открыт, моргает</span></div>
+      <div class="tile state paused"><span class="m" data-m data-closed></span><b>Пауза</b><span class="label">Глаз закрыт, тело серое</span></div>
+      <div class="tile state"><span class="m" data-m data-look="up"></span><b>Нужен доступ</b><span class="label">Смотрит вверх — на строку меню</span></div>
+      <div class="tile state"><span class="m" data-m data-closed data-secure></span><b>Защищённый ввод</b><span class="label">Закрыл глаз: пароль не видит</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ── geometry ──────────────────────────────────────
+function star(n, radii, inner, cx, cy){
+  const pts=[];
+  for(let i=0;i<n*2;i++){
+    const a=-Math.PI/2 + i*Math.PI/n;
+    const r=i%2===0 ? radii[(i/2)%radii.length] : inner;
+    pts.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1));
+  }
+  return pts.join(' ');
+}
+const BODY_FULL = star(12,[33,30,34,29,33,31,34,30,33,29,32,31],22.5,50,40);
+const BODY_SIMPLE = star(9,[34,31,34,32,34,31,34,32,33],24,50,40);
+const LEG_L = '42,56 53,59 41,73 38,86 20,89 24,82 30,81 31,71';
+const LEG_R = '52,59 62,55 74,71 68,84 81,86 79,91 58,91 61,82 63,72';
+const LEG_L_S = '38,56 50,58 44,76 30,82 28,76 36,72';
+const LEG_R_S = '52,58 63,56 64,72 74,80 70,86 58,74';
+
+function mascotSVG(el){
+  const s='simple' in el.dataset, eyeFill=el.dataset.eye||'var(--white)';
+  const closed='closed' in el.dataset;
+  const look=el.dataset.look==='up'?'translate(0,-5px)':'';
+  const eye = closed
+    ? `<path d="M32,40 Q50,45 68,40" fill="none" stroke="${eyeFill}" stroke-width="5" stroke-linecap="round"/>`
+    : `<path d="M28,40 Q50,22 72,40 Q50,58 28,40Z" fill="${eyeFill}"/>
+       <circle class="pupil" cx="50" cy="40" r="${s?8.5:7.5}" fill="var(--signal)" style="transform:${look}"/>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="whole" style="transform:${el.dataset.pose||''}">
+    <g class="legl"><polygon points="${s?LEG_L_S:LEG_L}" fill="currentColor"/></g>
+    <g class="legr"><polygon points="${s?LEG_R_S:LEG_R}" fill="currentColor"/></g>
+    <g class="bodyg"><polygon points="${s?BODY_SIMPLE:BODY_FULL}" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    <g class="eye">${eye}</g></g></g></svg>`;
+}
+document.querySelectorAll('[data-m]').forEach(el=>{ el.innerHTML=mascotSVG(el); if(!el.style.width) {el.style.width=el.style.width||'';} });
+
+// ── animation helpers ─────────────────────────────
+function play(el, cls){ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  el.addEventListener('animationend',()=>el.classList.remove(cls),{once:true}); }
+let flipOn=true;
+function flip(el){ if(flipOn) play(el,'flip'); }
+let stepSide=false;
+function step(el){ el.classList.remove('stepA','stepB'); void el.offsetWidth; stepSide=!stepSide; el.classList.add(stepSide?'stepA':'stepB'); }
+
+// idle blink, each mascot on its own clock
+document.querySelectorAll('[data-blink]').forEach(el=>{
+  const tick=()=>{ play(el,'blink'); setTimeout(tick, 2800+Math.random()*3500); };
+  setTimeout(tick, 1000+Math.random()*3000);
+});
+
+// ── 02 menu bar ───────────────────────────────────
+let layout='RU';
+function switchLayout(){
+  layout = layout==='RU' ? 'EN' : 'RU';
+  document.querySelectorAll('[data-switch]').forEach(b=>{
+    const m=b.querySelector('.m'), c=b.querySelector('.code');
+    flip(m); setTimeout(()=>c.textContent=layout, flipOn&&!rm()?260:0);
+  });
+}
+document.querySelectorAll('[data-switch]').forEach(b=>b.addEventListener('click',switchLayout));
+const rm=()=>document.body.classList.contains('rm')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── 03 caret rider ────────────────────────────────
+const doc=document.getElementById('doc'), txt=document.getElementById('txt'),
+      caret=document.getElementById('caret'), rider=document.getElementById('rider'), ph=document.getElementById('ph');
+function place(){
+  const d=doc.getBoundingClientRect(), c=caret.getBoundingClientRect();
+  rider.style.left=(c.right-d.left+6)+'px';
+  rider.style.top=(c.bottom-d.top-36+4)+'px';
+  const p=rider.querySelector('.pupil'); if(p) p.style.transform='translate(2px,0)';
+}
+function setText(t){ txt.textContent=t; ph.style.display=t?'none':''; place(); }
+function type(ch){ setText(txt.textContent+ch); step(rider); }
+doc.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey) return;
+  if(e.key==='Backspace'){ setText(txt.textContent.slice(0,-1)); step(rider); e.preventDefault(); }
+  else if(e.key.length===1){ type(e.key); e.preventDefault(); }
+});
+let timers=[];
+function script(){
+  timers.forEach(clearTimeout); timers=[]; setText(''); doc.focus();
+  const seq=[]; let t=300;
+  const add=(fn,dt)=>{ t+=dt; seq.push([fn,t]); };
+  'gh'.split('').forEach(ch=>add(()=>type(ch),110));
+  add(()=>{ setText(txt.textContent.slice(0,-2)+'пр'); flip(rider); if(layout!=='RU') switchLayout(); },140);
+  'ивет, как дела?'.split('').forEach(ch=>add(()=>type(ch),ch===' '?170:105));
+  add(()=>play(rider,'blink'),900);
+  ' Лу'.split('').forEach(ch=>add(()=>type(ch),120));
+  add(()=>{ setText(txt.textContent.slice(0,-2)+'Ke'); flip(rider); switchLayout(); },140);
+  'yla'.split('').forEach(ch=>add(()=>type(ch),110));
+  seq.forEach(([fn,at])=>timers.push(setTimeout(fn,at)));
+}
+document.getElementById('play').addEventListener('click',script);
+document.getElementById('flipBtn').addEventListener('click',()=>flip(rider));
+document.getElementById('clear').addEventListener('click',()=>{timers.forEach(clearTimeout); setText(''); doc.focus();});
+addEventListener('resize',place); requestAnimationFrame(place);
+
+// ── 04 settings ───────────────────────────────────
+document.getElementById('optRider').addEventListener('change',e=>rider.classList.toggle('off',!e.target.checked));
+document.getElementById('optFlip').addEventListener('change',e=>flipOn=e.target.checked);
+document.getElementById('optRm').addEventListener('change',e=>document.body.classList.toggle('rm',e.target.checked));
+</script>
+</body>
+</html>

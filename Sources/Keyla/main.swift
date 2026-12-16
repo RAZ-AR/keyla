@@ -88,6 +88,11 @@ if let i = CommandLine.arguments.firstIndex(of: "--snapshots"), i + 1 < CommandL
     exit(0)
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--iconset"), i + 1 < CommandLine.arguments.count {
+    IconArt.run(CommandLine.arguments[i + 1])
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--update-dry-run") {
     var code: Int32 = 1
     Task { code = await Updater.dryRun(); exit(code) }

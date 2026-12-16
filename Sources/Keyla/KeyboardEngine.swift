@@ -150,6 +150,7 @@ final class KeyboardEngine {
         lastWord = nil
         pendingUndo = nil
         sentence = ""
+        DispatchQueue.main.async { CaretMascot.shared.hide() }
     }
 
     private var frontAppExcluded: Bool {
@@ -197,7 +198,7 @@ final class KeyboardEngine {
             }
             if !word.isEmpty { word.removeLast() } else { lastWord = nil; prevSingle = nil }
             if !sentence.isEmpty { sentence.removeLast() }
-            DispatchQueue.main.async { InlineMarks.shared.caretMovedBack() }
+            DispatchQueue.main.async { InlineMarks.shared.caretMovedBack(); CaretMascot.shared.typed() }
             return false
         }
         pendingUndo = nil
@@ -205,10 +206,12 @@ final class KeyboardEngine {
         if flags.contains(.maskAlternate) { word = []; lastWord = nil; return false }
 
         switch kc {
-        case 49: return wordEnded(boundary: " ")
+        case 49:
+            if !frontAppExcluded { DispatchQueue.main.async { CaretMascot.shared.typed() } }
+            return wordEnded(boundary: " ")
         case 36, 76, 48: // Return / Enter / Tab: never rewrite — the text may already be sent
             word = []; lastWord = nil; sentence = ""; prevSingle = nil
-            DispatchQueue.main.async { InlineMarks.shared.clear() }
+            DispatchQueue.main.async { InlineMarks.shared.clear(); CaretMascot.shared.hide() }
             return false
         case 53, 115, 116, 117, 119, 121, 123, 124, 125, 126:
             resetAll()
@@ -221,6 +224,7 @@ final class KeyboardEngine {
             word.append(s)
             sentence += cur.char(s)
             if sentence.count > 600 { sentence = String(sentence.suffix(300)) }
+            if !frontAppExcluded { DispatchQueue.main.async { CaretMascot.shared.typed() } }
             // Decide right now, inside the tap: a later check would let the next keys reach the app first.
             if Settings.autoSwitch && Settings.instantSwitch && midSwitch == nil && (2...6).contains(word.count) {
                 tryInstant(expect: word.count)
